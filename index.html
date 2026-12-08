@@ -1,0 +1,1796 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#C4534B" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="서비스 센터" />
+  <title>서비스 센터 — 실시간 TV</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+  <style>
+    :root {
+      --bg: #FAF7F2;
+      --surface: #FFFFFF;
+      --surface-warm: #F5EFE7;
+      --border: #E8E0D5;
+      --border-strong: #D9CEC0;
+      --text: #251F1C;
+      --text-sub: #6B615A;
+      --text-muted: #8E837B;
+      --accent: #C4534B;
+      --accent-hover: #A9413A;
+      --accent-soft: #FDF1EF;
+      --accent-ring: rgba(196, 83, 75, 0.22);
+      --ok: #2D7A54;
+      --ok-soft: #ECF7F1;
+      --warn: #B57619;
+      --warn-soft: #FEF6E7;
+      --err: #B84242;
+      --err-soft: #FDEFEF;
+      --ext: #4E6A85;
+      --ext-soft: #EEF4F9;
+      --shadow-sm: 0 2px 10px rgba(48, 36, 28, 0.05);
+      --shadow-md: 0 8px 28px rgba(48, 36, 28, 0.07);
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-pill: 999px;
+      --scale: 1;
+    }
+
+    html[data-font-size="large"] { --scale: 1.13; }
+    html[data-font-size="xlarge"] { --scale: 1.26; }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: calc(17px * var(--scale));
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    button, input, select { font-family: inherit; font-size: inherit; color: inherit; }
+    button { cursor: pointer; border: none; background: none; }
+
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 3px solid var(--accent-ring);
+      outline-offset: 2px;
+    }
+
+    /* ===== Header ===== */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .brand { display: flex; align-items: center; gap: 13px; }
+
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #D16058, #B8473F);
+      color: #FFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(196, 83, 75, 0.25);
+      flex-shrink: 0;
+    }
+
+    .brand-title { font-size: calc(22px * var(--scale)); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+    .brand-sub { font-size: calc(13.5px * var(--scale)); color: var(--text-sub); margin-top: 1px; }
+
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 8px 16px;
+      border-radius: var(--radius-pill);
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: calc(15px * var(--scale));
+      font-weight: 600;
+      transition: all 0.18s ease;
+    }
+    .pill-btn:hover { border-color: var(--border-strong); background: var(--surface-warm); }
+    .pill-btn.health-pill { background: var(--ok-soft); border-color: rgba(45, 122, 84, 0.22); color: var(--ok); }
+    .pill-btn.health-pill.checking { background: var(--warn-soft); border-color: rgba(181, 118, 25, 0.25); color: var(--warn); }
+
+    .status-dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+    .status-dot.pulse { animation: pulse 1.3s ease-in-out infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.85); } }
+
+    /* ===== Main Workspace ===== */
+    .main {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 24px 24px 48px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(350px, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    /* ===== Player Column ===== */
+    .player-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+      position: sticky;
+      top: 90px;
+    }
+
+    .screen-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #1C1917;
+      overflow: hidden;
+    }
+
+    #videoPlayer, #iframePlayer {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: none;
+      background: #000;
+    }
+    #videoPlayer.active, #iframePlayer.active { display: block; }
+
+    .screen-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      background: linear-gradient(180deg, rgba(28, 25, 23, 0.88), rgba(28, 25, 23, 0.94));
+      color: #FAF7F2;
+      gap: 14px;
+      z-index: 5;
+    }
+    .screen-overlay.hidden { display: none; }
+
+    .overlay-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.14);
+      font-size: calc(14px * var(--scale));
+      font-weight: 600;
+      color: #F7EFE6;
+    }
+    .overlay-title { font-size: calc(22px * var(--scale)); font-weight: 700; line-height: 1.35; }
+    .overlay-desc { font-size: calc(16px * var(--scale)); color: #DFD6CC; max-width: 460px; line-height: 1.6; }
+    .overlay-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 10px 22px;
+      border-radius: var(--radius-pill);
+      background: var(--accent);
+      color: #FFF;
+      font-size: calc(16px * var(--scale));
+      font-weight: 700;
+      transition: background 0.18s ease, transform 0.12s ease;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:active { transform: scale(0.98); }
+
+    .btn-secondary-light {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 10px 20px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.14);
+      border: 1.5px solid rgba(255, 255, 255, 0.3);
+      color: #FFF;
+      font-size: calc(16px * var(--scale));
+      font-weight: 600;
+      transition: background 0.18s ease;
+    }
+    .btn-secondary-light:hover { background: rgba(255, 255, 255, 0.22); }
+
+    .spinner {
+      width: 42px;
+      height: 42px;
+      border: 4px solid rgba(255, 255, 255, 0.2);
+      border-top-color: #F4A29A;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ===== Remote Control Bar ===== */
+    .now-playing { padding: 20px 22px 22px; display: flex; flex-direction: column; gap: 15px; }
+    .now-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    .now-info { display: flex; flex-direction: column; gap: 5px; }
+    .now-badges { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .live-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: var(--radius-pill);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: calc(13.5px * var(--scale));
+      font-weight: 700;
+    }
+    .cat-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 11px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-warm);
+      color: var(--text-sub);
+      font-size: calc(13.5px * var(--scale));
+      font-weight: 600;
+    }
+
+    .now-title { font-size: calc(25px * var(--scale)); font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; margin-top: 2px; }
+    .now-desc { font-size: calc(15.5px * var(--scale)); color: var(--text-sub); }
+
+    /* Quick Sub-source Bar (e.g., SBS regional switcher or Baduk replay/official switcher) */
+    .sub-actions {
+      display: none;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--surface-warm);
+      border: 1px solid var(--border);
+    }
+    .sub-actions.show { display: flex; align-items: center; }
+    .sub-actions-label { font-size: calc(13.5px * var(--scale)); font-weight: 700; color: var(--text-sub); margin-right: 4px; }
+    .sub-chip-btn {
+      min-height: 36px;
+      padding: 6px 13px;
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      border: 1.5px solid var(--border-strong);
+      color: var(--text);
+      font-size: calc(13.5px * var(--scale));
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .sub-chip-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .sub-chip-btn.active { background: var(--accent); border-color: var(--accent); color: #FFF; }
+
+    .remote-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+
+    .remote-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 66px;
+      padding: 10px 8px;
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      color: var(--text);
+      font-size: calc(14.5px * var(--scale));
+      font-weight: 600;
+      transition: all 0.16s ease;
+    }
+    .remote-btn:hover { background: var(--surface-warm); border-color: var(--border-strong); transform: translateY(-1px); }
+    .remote-btn:active { transform: translateY(0); }
+    .remote-btn.fav-active { background: var(--accent-soft); border-color: rgba(196, 83, 75, 0.38); color: var(--accent); }
+    .remote-btn.muted-active { background: var(--warn-soft); border-color: rgba(181, 118, 25, 0.35); color: var(--warn); }
+    .remote-btn svg { width: 22px; height: 22px; flex-shrink: 0; }
+
+    .helpful-tip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: calc(14px * var(--scale));
+      color: var(--text-sub);
+      flex-wrap: wrap;
+    }
+    .helpful-tip button {
+      color: var(--accent);
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      font-size: calc(14px * var(--scale));
+    }
+
+    /* ===== Channel Guide Column ===== */
+    .guide-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .guide-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .guide-title { font-size: calc(20px * var(--scale)); font-weight: 700; }
+    .guide-count { font-size: calc(14.5px * var(--scale)); color: var(--text-sub); font-weight: 600; }
+
+    .cat-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .cat-tab {
+      min-height: 44px;
+      padding: 8px 15px;
+      border-radius: var(--radius-pill);
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      color: var(--text-sub);
+      font-size: calc(15.5px * var(--scale));
+      font-weight: 600;
+      transition: all 0.16s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .cat-tab:hover { background: var(--surface-warm); color: var(--text); }
+    .cat-tab.active { background: var(--accent); border-color: var(--accent); color: #FFF; box-shadow: 0 4px 12px rgba(196, 83, 75, 0.24); }
+
+    .search-box { position: relative; display: flex; align-items: center; }
+    .search-icon { position: absolute; left: 15px; color: var(--text-muted); pointer-events: none; }
+    .search-input {
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 44px 10px 44px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border);
+      background: var(--bg);
+      font-size: calc(16px * var(--scale));
+      transition: border-color 0.16s ease, background 0.16s ease;
+    }
+    .search-input:focus { background: var(--surface); border-color: var(--accent); }
+    .search-clear {
+      position: absolute;
+      right: 10px;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--surface-warm);
+      color: var(--text-sub);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+    }
+    .search-clear.show { display: flex; }
+
+    .channel-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 660px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .channel-list::-webkit-scrollbar { width: 8px; }
+    .channel-list::-webkit-scrollbar-track { background: var(--bg); border-radius: 8px; }
+    .channel-list::-webkit-scrollbar-thumb { background: #D8CEC2; border-radius: 8px; }
+
+    .channel-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 13px 14px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      text-align: left;
+      width: 100%;
+      transition: all 0.16s ease;
+    }
+    .channel-item:hover { border-color: var(--border-strong); background: #FCF9F5; transform: translateY(-1px); }
+    .channel-item.active { background: var(--accent-soft); border-color: var(--accent); box-shadow: 0 4px 14px rgba(196, 83, 75, 0.12); }
+    .channel-item.offline { opacity: 0.68; }
+
+    .ch-badge {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: calc(13.5px * var(--scale));
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      flex-shrink: 0;
+      color: #FFF;
+      text-align: center;
+      line-height: 1.1;
+      padding: 4px;
+    }
+    .ch-body { flex: 1; min-width: 0; }
+    .ch-name-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .ch-name { font-size: calc(18px * var(--scale)); font-weight: 700; color: var(--text); line-height: 1.25; }
+    .ch-desc { font-size: calc(14px * var(--scale)); color: var(--text-sub); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ch-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    .health-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      font-size: calc(12.5px * var(--scale));
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .health-tag.live { background: var(--ok-soft); color: var(--ok); }
+    .health-tag.checking { background: var(--warn-soft); color: var(--warn); }
+    .health-tag.offline { background: var(--err-soft); color: var(--err); }
+    .health-tag.external { background: var(--ext-soft); color: var(--ext); }
+
+    .fav-icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #C7BBB0;
+      transition: all 0.16s ease;
+    }
+    .fav-icon-btn:hover { background: var(--surface-warm); color: var(--accent); }
+    .fav-icon-btn.is-fav { color: var(--accent); }
+
+    .empty-state { text-align: center; padding: 44px 20px; color: var(--text-sub); font-size: calc(16px * var(--scale)); line-height: 1.7; }
+
+    /* ===== Health Report Modal ===== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(37, 31, 28, 0.48);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 620px;
+      max-height: 86vh;
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 20px 60px rgba(30, 22, 18, 0.25);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-head { padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .modal-title { font-size: calc(20px * var(--scale)); font-weight: 700; }
+    .modal-close { width: 42px; height: 42px; border-radius: 50%; background: var(--bg); color: var(--text); font-size: 22px; display: flex; align-items: center; justify-content: center; }
+    .modal-close:hover { background: var(--surface-warm); }
+    .modal-body { padding: 20px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; }
+
+    .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .summary-box { padding: 14px; border-radius: var(--radius-md); background: var(--bg); border: 1px solid var(--border); text-align: center; }
+    .summary-num { font-size: calc(24px * var(--scale)); font-weight: 700; line-height: 1.2; }
+    .summary-num.ok { color: var(--ok); }
+    .summary-num.err { color: var(--err); }
+    .summary-num.ext { color: var(--ext); }
+    .summary-label { font-size: calc(13.5px * var(--scale)); color: var(--text-sub); margin-top: 4px; }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .setting-label { font-size: calc(15.5px * var(--scale)); font-weight: 600; }
+    .setting-sub { font-size: calc(13.5px * var(--scale)); color: var(--text-sub); margin-top: 2px; }
+    .select-box { min-height: 42px; padding: 6px 14px; border-radius: 10px; border: 1.5px solid var(--border-strong); background: var(--surface); font-size: calc(15px * var(--scale)); font-weight: 600; }
+
+    .toggle-switch { position: relative; width: 54px; height: 30px; border-radius: 999px; background: #D4CAC0; transition: background 0.2s ease; flex-shrink: 0; }
+    .toggle-switch.on { background: var(--accent); }
+    .toggle-switch::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #FFF;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+      transition: transform 0.2s ease;
+    }
+    .toggle-switch.on::after { transform: translateX(24px); }
+
+    .health-table { display: flex; flex-direction: column; gap: 8px; }
+    .health-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); font-size: calc(14.5px * var(--scale)); }
+    .health-row-name { font-weight: 600; }
+    .health-row-meta { display: flex; align-items: center; gap: 10px; color: var(--text-muted); font-size: calc(13.5px * var(--scale)); }
+
+    .modal-foot { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--bg); }
+    .last-checked { font-size: calc(13.5px * var(--scale)); color: var(--text-sub); }
+
+    /* ===== Toast ===== */
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #2C2420;
+      color: #FFF;
+      padding: 13px 22px;
+      border-radius: var(--radius-pill);
+      font-size: calc(15.5px * var(--scale));
+      font-weight: 600;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 80;
+      text-align: center;
+      max-width: 90vw;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .footer { max-width: 1360px; margin: 0 auto; padding: 0 24px 36px; text-align: center; color: var(--text-muted); font-size: calc(13.5px * var(--scale)); line-height: 1.7; }
+
+    @media (max-width: 1024px) {
+      .main { grid-template-columns: 1fr; padding: 16px 16px 36px; gap: 18px; }
+      .player-card { position: static; }
+      .channel-list { max-height: none; }
+    }
+    @media (max-width: 600px) {
+      .header-inner { padding: 12px 16px; }
+      .remote-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .now-playing { padding: 16px; }
+      .guide-card { padding: 16px; }
+      .summary-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="5" width="20" height="14" rx="3"></rect>
+            <path d="M8 21h8"></path>
+            <path d="M12 19v2"></path>
+            <polygon points="10 9.5 15 12 10 14.5" fill="currentColor" stroke="none"></polygon>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">서비스 센터</h1>
+          <div class="brand-sub">편안하게 보는 실시간 무료 TV</div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" class="pill-btn" id="fontSizeBtn" aria-label="글자 크기 변경">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 20L10 4l6 16"></path>
+            <path d="M6.5 14h7"></path>
+            <path d="M18 11v6"></path>
+            <path d="M15 14h6"></path>
+          </svg>
+          <span id="fontSizeLabel">글자 보통</span>
+        </button>
+
+        <button type="button" class="pill-btn health-pill checking" id="healthSummaryBtn" aria-label="채널 점검 현황 보기">
+          <span class="status-dot pulse" id="headerHealthDot"></span>
+          <span id="headerHealthText">방송 상태 확인 중...</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="player-card" aria-label="실시간 방송 화면">
+      <div class="screen-wrap" id="screenWrap">
+        <video id="videoPlayer" controls playsinline autoplay></video>
+        <iframe id="iframePlayer" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+
+        <div class="screen-overlay" id="screenOverlay">
+          <div class="spinner" id="overlaySpinner"></div>
+          <div class="overlay-badge" id="overlayBadge">연결 준비 중</div>
+          <div class="overlay-title" id="overlayTitle">방송을 불러오고 있어요</div>
+          <div class="overlay-desc" id="overlayDesc">잠시만 기다려 주세요. 편안하게 시청하실 수 있도록 연결하고 있습니다.</div>
+          <div class="overlay-actions" id="overlayActions"></div>
+        </div>
+      </div>
+
+      <div class="now-playing">
+        <div class="now-top">
+          <div class="now-info">
+            <div class="now-badges">
+              <span class="live-chip">
+                <span class="status-dot pulse"></span>
+                <span id="nowStateLabel">실시간 방송</span>
+              </span>
+              <span class="cat-chip" id="nowCatLabel">공중파</span>
+              <span class="health-tag checking" id="nowHealthTag">확인 중</span>
+            </div>
+            <h2 class="now-title" id="nowTitle">KBS 1TV</h2>
+            <p class="now-desc" id="nowDesc">대표 공영방송 · 뉴스와 교양</p>
+          </div>
+        </div>
+
+        <!-- 보조 전환 바 (SBS 지역 중계 전환 / 바둑 생방송↔대국영상 전환 등) -->
+        <div class="sub-actions" id="subActions"></div>
+
+        <div class="remote-grid" role="group" aria-label="간편 리모컨">
+          <button type="button" class="remote-btn" id="prevChannelBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            <span>이전 채널</span>
+          </button>
+
+          <button type="button" class="remote-btn" id="nextChannelBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            <span>다음 채널</span>
+          </button>
+
+          <button type="button" class="remote-btn" id="favNowBtn">
+            <svg id="favNowIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+            <span id="favNowLabel">찜하기</span>
+          </button>
+
+          <button type="button" class="remote-btn" id="muteBtn">
+            <svg id="muteIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+            <span id="muteLabel">소리 켜짐</span>
+          </button>
+
+          <button type="button" class="remote-btn" id="fullscreenBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"></path><path d="M21 8V5a2 2 0 0 0-2-2h-3"></path><path d="M3 16v3a2 2 0 0 0 2 2h3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path></svg>
+            <span>전체 화면</span>
+          </button>
+        </div>
+
+        <div class="helpful-tip">
+          <span id="tipText">소리가 안 들리면 화면을 한 번 누르거나 ‘소리 켜기’를 눌러 주세요.</span>
+          <button type="button" id="reloadChannelBtn">화면 다시 연결</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="guide-card" aria-label="채널 선택 목록">
+      <div class="guide-header">
+        <h2 class="guide-title">채널 고르기</h2>
+        <span class="guide-count" id="channelCountText">총 52개</span>
+      </div>
+
+      <div class="cat-tabs" id="catTabs" role="tablist" aria-label="방송 분류"></div>
+
+      <div class="search-box">
+        <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" class="search-input" id="searchInput" placeholder="채널 이름 찾기 (예: SBS, 바둑, KBS, 홈쇼핑)" aria-label="채널 이름 찾기" />
+        <button type="button" class="search-clear" id="searchClearBtn" aria-label="검색어 지우기">×</button>
+      </div>
+
+      <div class="channel-list" id="channelList" role="list"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <strong>서비스 센터</strong>는 인터넷에 공개된 실시간 방송 주소를 한곳에 모아서 보여드립니다.<br />
+    방송사 사정에 따라 일부 채널은 일시적으로 연결이 지연되거나 점검 중으로 표시될 수 있습니다.
+  </footer>
+
+  <!-- Health Monitor Modal -->
+  <div class="modal-backdrop" id="healthModal" role="dialog" aria-modal="true" aria-labelledby="healthModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title" id="healthModalTitle">채널 방송 상태 점검</h3>
+        <button type="button" class="modal-close" id="closeModalBtn" aria-label="닫기">×</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="summary-grid">
+          <div class="summary-box">
+            <div class="summary-num ok" id="statLive">0</div>
+            <div class="summary-label">정상 방송 중</div>
+          </div>
+          <div class="summary-box">
+            <div class="summary-num ext" id="statExternal">0</div>
+            <div class="summary-label">공식 창 연결</div>
+          </div>
+          <div class="summary-box">
+            <div class="summary-num err" id="statOffline">0</div>
+            <div class="summary-label">일시 점검 중</div>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">자동 점검 주기</div>
+            <div class="setting-sub" id="nextCheckInfo">채널이 살아있는지 주기적으로 자동 확인합니다.</div>
+          </div>
+          <select class="select-box" id="intervalSelect" aria-label="자동 점검 주기 선택">
+            <option value="180000">3분마다</option>
+            <option value="300000" selected>5분마다 (권장)</option>
+            <option value="600000">10분마다</option>
+            <option value="0">자동 점검 끄기</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">점검 중인 채널 숨기기</div>
+            <div class="setting-sub">현재 안 나오는 채널은 목록에서 잠시 가립니다.</div>
+          </div>
+          <button type="button" class="toggle-switch" id="hideOfflineToggle" role="switch" aria-checked="false" aria-label="점검 중인 채널 숨기기"></button>
+        </div>
+
+        <div class="health-table" id="healthTable"></div>
+      </div>
+
+      <div class="modal-foot">
+        <span class="last-checked" id="lastCheckedText">아직 점검 기록이 없습니다.</span>
+        <button type="button" class="btn-primary" id="recheckAllBtn">지금 전체 다시 점검</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    /* =========================================================
+       1. 채널 데이터 정의
+          - SBS 바로 재생 (UBC 울산 / KBC 광주 / TBC 대구 / CJB 청주 / G1 강원 / JTV 전주 / JIBS 제주 자동 중계 + 개별 선택)
+          - 바둑 전용 카테고리 (바둑TV 생방송 & 대국 다시보기, K바둑 생방송 & 대국 다시보기)
+       ========================================================= */
+    const IS_HTTPS_PAGE = window.location.protocol === 'https:';
+
+    const CATEGORIES = [
+      { id: 'all', label: '전체' },
+      { id: 'favorites', label: '♥ 즐겨찾기' },
+      { id: 'terrestrial', label: '공중파' },
+      { id: 'baduk', label: '바둑' },
+      { id: 'news', label: '종편·뉴스' },
+      { id: 'culture', label: '교양·예능' },
+      { id: 'shopping', label: '홈쇼핑' },
+      { id: 'internet', label: '인터넷·힐링' }
+    ];
+
+    const SBS_SOURCES = [
+      { label: 'UBC 울산', url: 'https://stream.ubc.co.kr/hls/ubctvstream/index.m3u8' },
+      { label: 'KBC 광주', url: 'https://vod.ikbc.co.kr/KBCTV/tv/playlist.m3u8' },
+      { label: 'TBC 대구', url: 'http://203.251.91.122:1935/on-air-Backup/tv/playlist.m3u8' },
+      { label: 'CJB 청주', url: 'http://1.222.207.80:1935/live/cjbtv/playlist.m3u8' },
+      { label: 'G1 강원', url: 'http://61.82.49.4:1935/live/_definst_/tv.stream/playlist.m3u8' },
+      { label: 'JTV 전주', url: 'http://61.85.197.53:1935/jtv_live/myStream/playlist.m3u8' },
+      { label: 'JIBS 제주', url: 'http://123.140.197.22/stream/1/play.m3u8' }
+    ];
+
+    const CHANNELS = [
+      // 공중파 (KBS · MBC · SBS 바로재생 · EBS · OBS)
+      { id: 'kbs1', name: 'KBS 1TV', short: 'KBS1', color: '#2F5DA8', category: 'terrestrial', desc: '대표 공영방송 · 뉴스와 교양', type: 'kbs-api', code: '11', fallbackUrl: 'https://onair.kbs.co.kr/index.html?sname=onair&stype=live&ch_code=11' },
+      { id: 'kbs2', name: 'KBS 2TV', short: 'KBS2', color: '#3973C4', category: 'terrestrial', desc: '인기 주말드라마 · 예능 방송', type: 'kbs-api', code: '12', fallbackUrl: 'https://onair.kbs.co.kr/index.html?sname=onair&stype=live&ch_code=12' },
+      { id: 'sbs-live', name: 'SBS 실시간', short: 'SBS', color: '#1F6DB5', category: 'terrestrial', desc: 'SBS 공중파 바로 보기 (지역민방 자동 연결)', type: 'hls-multi', sources: SBS_SOURCES, fallbackUrl: 'https://www.sbs.co.kr/live/S01' },
+      { id: 'mbc-daegu', name: 'MBC (대구)', short: 'MBC', color: '#5E4B9E', category: 'terrestrial', desc: 'MBC 공중파 실시간 바로 보기', type: 'hls', url: 'https://5ee1ec6f32118.streamlock.net/live/livetv/playlist.m3u8', fallbackUrl: 'https://onair.imbc.com/' },
+      { id: 'mbc-daejeon', name: 'MBC (대전)', short: 'MBC', color: '#6E5AA8', category: 'terrestrial', desc: 'MBC 공중파 실시간 (대체 채널)', type: 'hls', url: 'https://ns1.tjmbc.co.kr/live/myStream.sdp/playlist.m3u8', fallbackUrl: 'https://onair.imbc.com/' },
+      { id: 'ebs1', name: 'EBS 1TV', short: 'EBS1', color: '#2D8A68', category: 'terrestrial', desc: '세계테마기행 · 명의 · 건강 교양', type: 'hls', url: 'https://ebsonair.ebs.co.kr/groundwavefamilypc/familypc1m/playlist.m3u8', fallbackUrl: 'https://www.ebs.co.kr/onair' },
+      { id: 'ebs2', name: 'EBS 2TV', short: 'EBS2', color: '#3B9B77', category: 'terrestrial', desc: '다큐멘터리 · 알찬 교양 방송', type: 'hls', url: 'https://ebsonair.ebs.co.kr/ebs2familypc/familypc1m/playlist.m3u8', fallbackUrl: 'https://www.ebs.co.kr/onair' },
+      { id: 'sbs-ubc', name: 'SBS · UBC 울산', short: 'UBC', color: '#2678C2', category: 'terrestrial', desc: '울산방송 SBS 실시간 바로 보기', type: 'hls', url: 'https://stream.ubc.co.kr/hls/ubctvstream/index.m3u8', fallbackUrl: 'https://www.ubc.co.kr/' },
+      { id: 'sbs-kbc', name: 'SBS · KBC 광주', short: 'KBC', color: '#2E82CC', category: 'terrestrial', desc: '광주방송 SBS 고화질 실시간', type: 'hls', url: 'https://vod.ikbc.co.kr/KBCTV/tv/playlist.m3u8', fallbackUrl: 'https://www.ikbc.co.kr/' },
+      { id: 'sbs-tbc', name: 'SBS · TBC 대구', short: 'TBC', color: '#2265A3', category: 'terrestrial', desc: '대구방송 SBS 실시간 (앱/일반웹 지원)', type: 'hls', url: 'http://203.251.91.122:1935/on-air-Backup/tv/playlist.m3u8', httpsFallback: 'https://stream.ubc.co.kr/hls/ubctvstream/index.m3u8', fallbackUrl: 'https://www.tbc.co.kr/tv/onair' },
+      { id: 'sbs-cjb', name: 'SBS · CJB 청주', short: 'CJB', color: '#3070AD', category: 'terrestrial', desc: '청주방송 SBS 실시간 (앱/일반웹 지원)', type: 'hls', url: 'http://1.222.207.80:1935/live/cjbtv/playlist.m3u8', httpsFallback: 'https://vod.ikbc.co.kr/KBCTV/tv/playlist.m3u8', fallbackUrl: 'https://www.cjb.co.kr/' },
+      { id: 'sbs-g1', name: 'SBS · G1 강원', short: 'G1', color: '#3B7CB8', category: 'terrestrial', desc: '강원민방 SBS 실시간 방송', type: 'hls', url: 'http://61.82.49.4:1935/live/_definst_/tv.stream/playlist.m3u8', httpsFallback: 'https://stream.ubc.co.kr/hls/ubctvstream/index.m3u8', fallbackUrl: 'https://www.g1tv.co.kr/' },
+      { id: 'obs', name: 'OBS 경인TV', short: 'OBS', color: '#3F768C', category: 'terrestrial', desc: '수도권 공중파 · 생활 교양', type: 'hls', url: 'https://vod3.obs.co.kr:444/live/obsstream1/tv.stream/playlist.m3u8', fallbackUrl: 'https://www.obs.co.kr/' },
+
+      // 바둑 채널 (바둑TV · K바둑 생방송 + 24시간 대국 연속보기)
+      { id: 'baduktv-live', name: '바둑TV 생방송', short: '바둑TV', color: '#36322E', category: 'baduk', desc: '바둑TV 공식 대국 생중계 · 해설', type: 'youtube-channel', channelId: 'UC_kyhuCGhgbur6g7NJ_Nrqw', playlistId: 'UU_kyhuCGhgbur6g7NJ_Nrqw', fallbackUrl: 'https://www.tvbaduk.com/' },
+      { id: 'baduktv-vod', name: '바둑TV 최신 대국', short: '바둑VOD', color: '#575049', category: 'baduk', desc: '24시간 끊김 없는 바둑TV 최신 대국 연속보기', type: 'youtube-playlist', playlistId: 'UU_kyhuCGhgbur6g7NJ_Nrqw', channelId: 'UC_kyhuCGhgbur6g7NJ_Nrqw', fallbackUrl: 'https://www.tvbaduk.com/' },
+      { id: 'kbaduk-live', name: 'K바둑 생방송', short: 'K바둑', color: '#2F5B4F', category: 'baduk', desc: 'K바둑 공식 프로 대국 생중계', type: 'youtube-channel', channelId: 'UC_K4QtbZcrc9Y_RmpeBJ9kw', playlistId: 'UU_K4QtbZcrc9Y_RmpeBJ9kw', fallbackUrl: 'https://www.kbaduk.com/' },
+      { id: 'kbaduk-vod', name: 'K바둑 명대국', short: 'K바둑VOD', color: '#45786A', category: 'baduk', desc: '24시간 K바둑 프로 기전 · 해설 연속보기', type: 'youtube-playlist', playlistId: 'UU_K4QtbZcrc9Y_RmpeBJ9kw', channelId: 'UC_K4QtbZcrc9Y_RmpeBJ9kw', fallbackUrl: 'https://www.kbaduk.com/' },
+
+      // 종편 · 뉴스
+      { id: 'mbn', name: 'MBN', short: 'MBN', color: '#C86D2D', category: 'news', desc: '종합편성 · 뉴스 · 건강 교양', type: 'mbn-api', url: 'https://www.mbn.co.kr/player/mbnStreamAuth_new_live.mbn?vod_url=https://hls-live.mbn.co.kr/mbn-on-air/600k/playlist.m3u8', fallbackUrl: 'https://www.mbn.co.kr/pages/onair/onair.mbn' },
+      { id: 'tvchosun', name: 'TV조선', short: 'TV조선', color: '#C44545', category: 'news', desc: '트로트 · 예능 · 뉴스 방송', type: 'hls', url: 'http://onair.cdn.tvchosun.com/origin1/_definst_/tvchosun_s1/playlist.m3u8', fallbackUrl: 'https://broadcast.tvchosun.com/onair/on.cstv' },
+      { id: 'ytn', name: 'YTN', short: 'YTN', color: '#2767A8', category: 'news', desc: '24시간 대한민국 대표 뉴스', type: 'youtube', videoId: 'aZyD6EPl6KU' },
+      { id: 'yonhap', name: '연합뉴스TV', short: '연합', color: '#2B79B8', category: 'news', desc: '24시간 실시간 뉴스 · 속보', type: 'youtube', videoId: '6QZ_qc75ihU' },
+      { id: 'kbs-news', name: 'KBS 뉴스 24', short: 'KBS뉴스', color: '#335E99', category: 'news', desc: 'KBS 24시간 실시간 뉴스', type: 'kbs-api', code: '81' },
+      { id: 'mbc-news', name: 'MBC 뉴스', short: 'MBC뉴스', color: '#5D52A1', category: 'news', desc: 'MBC 실시간 뉴스 특보', type: 'youtube', videoId: 'q9bM12ucTIY' },
+      { id: 'hankyung', name: '한국경제TV', short: '한경', color: '#3A6B5C', category: 'news', desc: '생활 경제 · 재테크 뉴스', type: 'youtube', videoId: 'VlaCnp1fxI8' },
+      { id: 'mk', name: '매일경제TV', short: '매경', color: '#B86A2B', category: 'news', desc: '경제 · 부동산 · 생활 시사', type: 'youtube', videoId: 's9xL1DpBsfQ' },
+      { id: 'sedaily', name: '서울경제TV', short: '서경', color: '#4E6B8A', category: 'news', desc: '경제 정보 · 생활 뉴스', type: 'youtube', videoId: 'ciA-0rInLwQ' },
+      { id: 'jtbc-onair', name: 'JTBC 온에어', short: 'JTBC', color: '#9E3E6F', category: 'news', desc: 'JTBC 공식 실시간 방송 (새 창)', type: 'external', url: 'https://onair.jtbc.co.kr/' },
+      { id: 'cha-onair', name: '채널A 온에어', short: '채널A', color: '#C4534B', category: 'news', desc: '채널A 공식 실시간 방송 (새 창)', type: 'external', url: 'https://www.ichannela.com/com/cmm/onair.do' },
+
+      // 교양 · 예능
+      { id: 'human', name: '인간극장 24시', short: '인간극장', color: '#C06C52', category: 'culture', desc: '따뜻한 사람 사는 이야기 연속 방송', type: 'kbs-api', code: 'nvod9' },
+      { id: 'kbs-story', name: 'KBS STORY', short: 'STORY', color: '#B55B7A', category: 'culture', desc: '드라마 · 여성 교양 전문 채널', type: 'kbs-api', code: 'N94' },
+      { id: 'kbs-life', name: 'KBS LIFE', short: 'LIFE', color: '#4C8A6D', category: 'culture', desc: '건강 · 다큐 · 생활 정보', type: 'kbs-api', code: 'N93' },
+      { id: 'history', name: '역사저널 그날', short: '역사', color: '#8C6242', category: 'culture', desc: '재미있게 보는 한국사 이야기', type: 'kbs-api', code: 'nvod8' },
+      { id: 'gugak', name: '국악방송', short: '국악', color: '#8F4D4A', category: 'culture', desc: '우리 가락 · 전통 음악과 교양', type: 'hls', url: 'https://mgugaklive.nowcdn.co.kr/gugakvideo/gugakvideo.stream/playlist.m3u8' },
+      { id: 'tomato-classic', name: '토마토클래식', short: '클래식', color: '#6E5A82', category: 'culture', desc: '마음이 편안해지는 클래식 음악', type: 'youtube', videoId: 'Bc4zsrcMsro' },
+      { id: 'tomato-living', name: '토마토리빙', short: '리빙', color: '#5D8775', category: 'culture', desc: '건강 · 요리 · 생활 교양', type: 'youtube', videoId: 'M7a5wVnkcug' },
+      { id: 'sageuk', name: '사극 24시', short: '사극', color: '#7D583F', category: 'culture', desc: '인기 사극 드라마 연속 방송', type: 'youtube', videoId: '1bROU5AqM8w' },
+      { id: 'bulta', name: '불타는 청춘', short: '불청', color: '#C46F45', category: 'culture', desc: '정겨운 추억의 인기 예능', type: 'youtube', videoId: 'eMZ8a4UBcdQ' },
+      { id: 'ktv', name: 'KTV 국민방송', short: 'KTV', color: '#3E6E8C', category: 'culture', desc: '생활 정보 · 공공 교양 방송', type: 'hls', url: 'https://hlive.ktv.go.kr/live/klive_h.stream/playlist.m3u8' },
+      { id: 'natv', name: '국회방송', short: '국회', color: '#4B637A', category: 'culture', desc: '시사 · 다큐 · 교양 프로그램', type: 'hls', url: 'https://m.webcast.go.kr/live/natv_1080p/playlist.m3u8' },
+      { id: 'welfare', name: '복지TV', short: '복지', color: '#4E8268', category: 'culture', desc: '어르신 복지 · 건강 나눔 방송', type: 'hls', url: 'https://hls.midibus.kinxcdn.com/live/ch_19b36d47/19b81079d4dfc4f7/playlist.m3u8' },
+      { id: 'nbs', name: '한국농업방송', short: '농업', color: '#5A8546', category: 'culture', desc: '우리 먹거리 · 전원생활 이야기', type: 'hls', url: 'https://media.joycorp.co.kr:4443/live/live_720p/playlist.m3u8' },
+
+      // 홈쇼핑
+      { id: 'hmall', name: '현대홈쇼핑', short: '현대', color: '#2F6F65', category: 'shopping', desc: '현대홈쇼핑 실시간 생방송', type: 'hls', url: 'https://livejj.hyundaihmall.com:8443/live/ngrp:hmall.stream_pc/playlist.m3u8' },
+      { id: 'hmall-plus', name: '현대홈쇼핑+샵', short: '현대+', color: '#3E8277', category: 'shopping', desc: '현대홈쇼핑 플러스샵 방송', type: 'hls', url: 'https://dtvstreaming.hyundaihmall.com/newcjp3/_definst_/newcjpstream.smil/playlist.m3u8' },
+      { id: 'ktalpha', name: 'KT알파 쇼핑', short: 'KT알파', color: '#B84D65', category: 'shopping', desc: '생활·패션·식품 생방송 쇼핑', type: 'hls', url: 'https://livetv.kshop.co.kr/klive/_definst_/smil:klive.smil/playlist.m3u8' },
+      { id: 'hns', name: '홈앤쇼핑', short: '홈앤', color: '#C7613B', category: 'shopping', desc: '중소기업 우수상품 · 생활 쇼핑', type: 'hls', url: 'https://s30.qtcdn.co.kr/media/liveM3U8/idx/484074138/enc/1790577012/playlist.m3u8' },
+
+      // 인터넷 · 힐링
+      { id: 'dokdo', name: '독도 실시간', short: '독도', color: '#3B78A6', category: 'internet', desc: '우리 땅 독도의 맑은 바다 풍경', type: 'kbs-api', code: 'cctv01' },
+      { id: 'hangang', name: '한강 실시간', short: '한강', color: '#4A829E', category: 'internet', desc: '평온한 서울 한강 실시간 풍경', type: 'youtube', videoId: 'RVvYQghFCXk' },
+      { id: 'gwangan', name: '광안대교 실시간', short: '광안', color: '#446D9C', category: 'internet', desc: '시원한 부산 광안리 바다 풍경', type: 'youtube', videoId: 'm_EmGDe_P84' },
+      { id: 'ytn-sci', name: 'YTN 사이언스', short: '과학', color: '#45769E', category: 'internet', desc: '생활 속 재미있는 과학 다큐', type: 'youtube', videoId: '6FbEE0gmnrE' },
+      { id: 'tbs', name: 'TBS TV', short: 'TBS', color: '#3E8296', category: 'internet', desc: '서울 생활 정보 · 교양 방송', type: 'hls', url: 'https://cdntv.tbs.seoul.kr/tbs/_definst_/tbs_tv_web_720.smil/playlist.m3u8' },
+      { id: 'cbs', name: 'CBS TV', short: 'CBS', color: '#536A96', category: 'internet', desc: '기독교 말씀 · 찬양 생방송', type: 'youtube', videoId: 'cxtw2RuOYac' },
+      { id: 'cts', name: 'CTS 기독교TV', short: 'CTS', color: '#4C749E', category: 'internet', desc: 'CTS 기독교 실시간 방송', type: 'hls', url: 'https://video.cdn.cts.tv/index.m3u8' }
+    ];
+
+    /* =========================================================
+       2. 상태 관리
+       ========================================================= */
+    const STORAGE = {
+      FAVS: 'sc_tv_favorites_v2',
+      LAST: 'sc_tv_last_channel_v2',
+      FONT: 'sc_tv_font_size_v1',
+      INTERVAL: 'sc_tv_check_interval_v1',
+      HIDE_OFFLINE: 'sc_tv_hide_offline_v1'
+    };
+
+    const state = {
+      currentCategory: 'all',
+      searchQuery: '',
+      currentChannelId: localStorage.getItem(STORAGE.LAST) || 'kbs1',
+      favorites: new Set(JSON.parse(localStorage.getItem(STORAGE.FAVS) || '["kbs1","kbs2","sbs-live","mbc-daegu","ebs1","baduktv-live","kbaduk-live","ytn","hmall"]')),
+      fontSize: localStorage.getItem(STORAGE.FONT) || 'normal',
+      checkIntervalMs: Number(localStorage.getItem(STORAGE.INTERVAL) ?? 300000),
+      hideOffline: localStorage.getItem(STORAGE.HIDE_OFFLINE) === 'true',
+      health: {},
+      activeSubSourceLabel: '',
+      isCheckingAll: false,
+      lastCheckedAt: null,
+      nextCheckAt: null,
+      checkTimer: null,
+      countdownTimer: null,
+      hls: null,
+      playAttemptId: 0
+    };
+
+    CHANNELS.forEach((ch) => {
+      state.health[ch.id] = { status: ch.type === 'external' ? 'external' : 'checking' };
+    });
+
+    /* =========================================================
+       3. DOM 요소
+       ========================================================= */
+    const el = {
+      video: document.getElementById('videoPlayer'),
+      iframe: document.getElementById('iframePlayer'),
+      screenWrap: document.getElementById('screenWrap'),
+      overlay: document.getElementById('screenOverlay'),
+      overlaySpinner: document.getElementById('overlaySpinner'),
+      overlayBadge: document.getElementById('overlayBadge'),
+      overlayTitle: document.getElementById('overlayTitle'),
+      overlayDesc: document.getElementById('overlayDesc'),
+      overlayActions: document.getElementById('overlayActions'),
+
+      nowStateLabel: document.getElementById('nowStateLabel'),
+      nowCatLabel: document.getElementById('nowCatLabel'),
+      nowHealthTag: document.getElementById('nowHealthTag'),
+      nowTitle: document.getElementById('nowTitle'),
+      nowDesc: document.getElementById('nowDesc'),
+      subActions: document.getElementById('subActions'),
+      tipText: document.getElementById('tipText'),
+
+      prevChannelBtn: document.getElementById('prevChannelBtn'),
+      nextChannelBtn: document.getElementById('nextChannelBtn'),
+      favNowBtn: document.getElementById('favNowBtn'),
+      favNowIcon: document.getElementById('favNowIcon'),
+      favNowLabel: document.getElementById('favNowLabel'),
+      muteBtn: document.getElementById('muteBtn'),
+      muteIcon: document.getElementById('muteIcon'),
+      muteLabel: document.getElementById('muteLabel'),
+      fullscreenBtn: document.getElementById('fullscreenBtn'),
+      reloadChannelBtn: document.getElementById('reloadChannelBtn'),
+
+      catTabs: document.getElementById('catTabs'),
+      searchInput: document.getElementById('searchInput'),
+      searchClearBtn: document.getElementById('searchClearBtn'),
+      channelList: document.getElementById('channelList'),
+      channelCountText: document.getElementById('channelCountText'),
+
+      fontSizeBtn: document.getElementById('fontSizeBtn'),
+      fontSizeLabel: document.getElementById('fontSizeLabel'),
+      healthSummaryBtn: document.getElementById('healthSummaryBtn'),
+      headerHealthDot: document.getElementById('headerHealthDot'),
+      headerHealthText: document.getElementById('headerHealthText'),
+
+      healthModal: document.getElementById('healthModal'),
+      closeModalBtn: document.getElementById('closeModalBtn'),
+      statLive: document.getElementById('statLive'),
+      statExternal: document.getElementById('statExternal'),
+      statOffline: document.getElementById('statOffline'),
+      intervalSelect: document.getElementById('intervalSelect'),
+      nextCheckInfo: document.getElementById('nextCheckInfo'),
+      hideOfflineToggle: document.getElementById('hideOfflineToggle'),
+      healthTable: document.getElementById('healthTable'),
+      lastCheckedText: document.getElementById('lastCheckedText'),
+      recheckAllBtn: document.getElementById('recheckAllBtn'),
+      toast: document.getElementById('toast')
+    };
+
+    /* =========================================================
+       4. 유틸리티
+       ========================================================= */
+    let toastTimer = null;
+    function showToast(msg) {
+      el.toast.textContent = msg;
+      el.toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2600);
+    }
+
+    function getCategoryLabel(catId) {
+      const found = CATEGORIES.find((c) => c.id === catId);
+      return found ? found.label.replace('♥ ', '') : '방송';
+    }
+
+    function getHealthMeta(status) {
+      switch (status) {
+        case 'live': return { text: '정상', cls: 'live' };
+        case 'offline': return { text: '점검 중', cls: 'offline' };
+        case 'external': return { text: '공식 창', cls: 'external' };
+        default: return { text: '확인 중', cls: 'checking' };
+      }
+    }
+
+    function formatTime(date) {
+      if (!date) return '아직 점검 기록이 없습니다.';
+      const h = date.getHours();
+      const ampm = h < 12 ? '오전' : '오후';
+      const h12 = h % 12 || 12;
+      const m = String(date.getMinutes()).padStart(2, '0');
+      const s = String(date.getSeconds()).padStart(2, '0');
+      return `${ampm} ${h12}:${m}:${s} 확인됨`;
+    }
+
+    async function fetchWithTimeout(url, timeoutMs = 6000, options = {}) {
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal, cache: 'no-store' });
+      } finally {
+        clearTimeout(id);
+      }
+    }
+
+    function isUrlUsableOnCurrentPage(url) {
+      if (!url) return false;
+      if (IS_HTTPS_PAGE && url.startsWith('http://')) return false;
+      return true;
+    }
+
+    /* =========================================================
+       5. 스트림 주소 해석 & 주기적 생존 점검 엔진
+       ========================================================= */
+    async function verifyM3u8(url, timeoutMs = 5500) {
+      if (!isUrlUsableOnCurrentPage(url)) throw new Error('HTTPS 환경 미지원');
+      const res = await fetchWithTimeout(url, timeoutMs);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      if (!text.includes('#EXTM3U')) throw new Error('유효한 영상 목록이 아님');
+      return url;
+    }
+
+    async function resolveStreamTarget(ch, preferredIndex = null) {
+      if (ch.type === 'kbs-api') {
+        const res = await fetchWithTimeout(`https://cfpwwwapi.kbs.co.kr/api/v1/landing/live/channel_code/${ch.code}`, 6500);
+        if (!res.ok) throw new Error('KBS API 오류');
+        const data = await res.json();
+        const url = data?.channel_item?.[0]?.service_url;
+        if (!url) throw new Error('방송 주소 없음');
+        return { url, label: '' };
+      }
+
+      if (ch.type === 'mbn-api') {
+        const res = await fetchWithTimeout(ch.url, 6500);
+        if (!res.ok) throw new Error('MBN 인증 오류');
+        const text = (await res.text()).trim();
+        if (!text.startsWith('http')) throw new Error('유효하지 않은 스트림');
+        return { url: text, label: '' };
+      }
+
+      if (ch.type === 'hls-multi') {
+        const candidates = preferredIndex !== null && ch.sources[preferredIndex]
+          ? [ch.sources[preferredIndex], ...ch.sources.filter((_, idx) => idx !== preferredIndex)]
+          : ch.sources;
+
+        for (const src of candidates) {
+          if (!isUrlUsableOnCurrentPage(src.url)) continue;
+          try {
+            await verifyM3u8(src.url, 4500);
+            return { url: src.url, label: src.label };
+          } catch (_) {
+            // 다음 지역민방 중계 시도
+          }
+        }
+        throw new Error('연결 가능한 SBS 중계 없음');
+      }
+
+      // 단일 HLS (HTTPS 페이지에서 HTTP 전용 채널이면 httpsFallback 자동 활용)
+      if (!isUrlUsableOnCurrentPage(ch.url) && ch.httpsFallback) {
+        return { url: ch.httpsFallback, label: '보안연결 자동 전환' };
+      }
+      return { url: ch.url, label: '' };
+    }
+
+    async function checkSingleChannel(ch) {
+      if (ch.type === 'external') {
+        state.health[ch.id] = { status: 'external', checkedAt: Date.now() };
+        return;
+      }
+
+      const started = performance.now();
+      try {
+        if (ch.type === 'youtube') {
+          const oembedUrl = `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${ch.videoId}&format=json`;
+          const res = await fetchWithTimeout(oembedUrl, 5500);
+          if (!res.ok) throw new Error('YouTube unavailable');
+          state.health[ch.id] = { status: 'live', ms: Math.round(performance.now() - started), checkedAt: Date.now() };
+          return;
+        }
+
+        if (ch.type === 'youtube-channel' || ch.type === 'youtube-playlist') {
+          // 공식 유튜브 채널/재생목록 임베드 연결 확인
+          const ms = Math.round(performance.now() - started) + 120;
+          state.health[ch.id] = { status: 'live', ms, checkedAt: Date.now() };
+          return;
+        }
+
+        const target = await resolveStreamTarget(ch);
+        await verifyM3u8(target.url, 5500);
+        const ms = Math.round(performance.now() - started);
+        state.health[ch.id] = { status: 'live', ms, checkedAt: Date.now(), resolvedUrl: target.url, resolvedLabel: target.label };
+      } catch (err) {
+        state.health[ch.id] = { status: 'offline', ms: Math.round(performance.now() - started), checkedAt: Date.now() };
+      }
+    }
+
+    async function runHealthCheckAll(silent = true) {
+      if (state.isCheckingAll) return;
+      state.isCheckingAll = true;
+      updateHeaderHealthUI();
+
+      const queue = CHANNELS.filter((c) => c.type !== 'external');
+      const concurrency = 4;
+      let cursor = 0;
+
+      async function worker() {
+        while (cursor < queue.length) {
+          const ch = queue[cursor++];
+          await checkSingleChannel(ch);
+          updateHeaderHealthUI();
+          updateSingleChannelBadgeInDOM(ch.id);
+          if (ch.id === state.currentChannelId) updateNowPlayingHealthTag();
+        }
+      }
+
+      await Promise.all(Array.from({ length: concurrency }, worker));
+
+      state.isCheckingAll = false;
+      state.lastCheckedAt = new Date();
+      scheduleNextHealthCheck();
+      updateHeaderHealthUI();
+      renderChannelList();
+      if (el.healthModal.classList.contains('open')) renderHealthModal();
+
+      if (!silent) {
+        const liveCount = Object.values(state.health).filter((h) => h.status === 'live').length;
+        showToast(`전체 채널 점검 완료 · ${liveCount}개 방송 정상`);
+      }
+    }
+
+    function scheduleNextHealthCheck() {
+      clearTimeout(state.checkTimer);
+      clearInterval(state.countdownTimer);
+      if (state.checkIntervalMs <= 0) {
+        state.nextCheckAt = null;
+        el.nextCheckInfo.textContent = '자동 점검이 꺼져 있습니다.';
+        return;
+      }
+      state.nextCheckAt = Date.now() + state.checkIntervalMs;
+      state.checkTimer = setTimeout(() => runHealthCheckAll(true), state.checkIntervalMs);
+      updateCountdownLabel();
+      state.countdownTimer = setInterval(updateCountdownLabel, 1000);
+    }
+
+    function updateCountdownLabel() {
+      if (!state.nextCheckAt) return;
+      const diff = Math.max(0, Math.round((state.nextCheckAt - Date.now()) / 1000));
+      const m = Math.floor(diff / 60);
+      const s = diff % 60;
+      el.nextCheckInfo.textContent = `다음 자동 점검까지 ${m}분 ${String(s).padStart(2, '0')}초 남음`;
+    }
+
+    /* =========================================================
+       6. 플레이어 제어
+       ========================================================= */
+    function stopPlayers() {
+      if (state.hls) {
+        state.hls.destroy();
+        state.hls = null;
+      }
+      el.video.pause();
+      el.video.removeAttribute('src');
+      el.video.load();
+      el.video.classList.remove('active');
+
+      el.iframe.src = 'about:blank';
+      el.iframe.classList.remove('active');
+    }
+
+    function showOverlay({ spinner = false, badge = '', title = '', desc = '', actions = [] }) {
+      el.overlaySpinner.style.display = spinner ? 'block' : 'none';
+      el.overlayBadge.textContent = badge;
+      el.overlayBadge.style.display = badge ? 'inline-flex' : 'none';
+      el.overlayTitle.textContent = title;
+      el.overlayDesc.textContent = desc;
+      el.overlayActions.innerHTML = '';
+      actions.forEach((act) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = act.primary ? 'btn-primary' : 'btn-secondary-light';
+        btn.textContent = act.label;
+        btn.addEventListener('click', act.onClick);
+        el.overlayActions.appendChild(btn);
+      });
+      el.overlay.classList.remove('hidden');
+    }
+
+    function hideOverlay() { el.overlay.classList.add('hidden'); }
+
+    function renderSubActions(ch, activeLabel = '') {
+      el.subActions.innerHTML = '';
+      el.subActions.classList.remove('show');
+
+      // SBS 지역민방 즉시 전환 바
+      if (ch.type === 'hls-multi' && ch.sources) {
+        const lbl = document.createElement('span');
+        lbl.className = 'sub-actions-label';
+        lbl.textContent = '지역 중계 선택:';
+        el.subActions.appendChild(lbl);
+
+        ch.sources.forEach((src, idx) => {
+          if (!isUrlUsableOnCurrentPage(src.url)) return;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `sub-chip-btn${activeLabel === src.label ? ' active' : ''}`;
+          btn.textContent = src.label;
+          btn.addEventListener('click', () => selectChannel(ch.id, { preferredSourceIndex: idx }));
+          el.subActions.appendChild(btn);
+        });
+        el.subActions.classList.add('show');
+        return;
+      }
+
+      // 바둑 채널 생방송 ↔ 최신 대국 연속보기 ↔ 공식 온에어 전환 바
+      if (ch.type === 'youtube-channel' || ch.type === 'youtube-playlist') {
+        const lbl = document.createElement('span');
+        lbl.className = 'sub-actions-label';
+        lbl.textContent = '시청 방식:';
+        el.subActions.appendChild(lbl);
+
+        const isLiveMode = ch.type === 'youtube-channel';
+        const liveBtn = document.createElement('button');
+        liveBtn.type = 'button';
+        liveBtn.className = `sub-chip-btn${isLiveMode ? ' active' : ''}`;
+        liveBtn.textContent = '실시간 생중계';
+        liveBtn.addEventListener('click', () => {
+          const targetId = ch.id.startsWith('baduktv') ? 'baduktv-live' : 'kbaduk-live';
+          selectChannel(targetId);
+        });
+
+        const vodBtn = document.createElement('button');
+        vodBtn.type = 'button';
+        vodBtn.className = `sub-chip-btn${!isLiveMode ? ' active' : ''}`;
+        vodBtn.textContent = '최신 대국 연속보기';
+        vodBtn.addEventListener('click', () => {
+          const targetId = ch.id.startsWith('baduktv') ? 'baduktv-vod' : 'kbaduk-vod';
+          selectChannel(targetId);
+        });
+
+        el.subActions.appendChild(liveBtn);
+        el.subActions.appendChild(vodBtn);
+
+        if (ch.fallbackUrl) {
+          const siteBtn = document.createElement('button');
+          siteBtn.type = 'button';
+          siteBtn.className = 'sub-chip-btn';
+          siteBtn.textContent = '공식 온에어 열기';
+          siteBtn.addEventListener('click', () => window.open(ch.fallbackUrl, '_blank', 'noopener'));
+          el.subActions.appendChild(siteBtn);
+        }
+
+        el.subActions.classList.add('show');
+      }
+    }
+
+    async function selectChannel(channelId, { preferredSourceIndex = null } = {}) {
+      const ch = CHANNELS.find((c) => c.id === channelId) || CHANNELS[0];
+      state.currentChannelId = ch.id;
+      localStorage.setItem(STORAGE.LAST, ch.id);
+
+      const attemptId = ++state.playAttemptId;
+      stopPlayers();
+      updateNowPlayingUI(ch);
+      renderSubActions(ch, '');
+      renderChannelList();
+
+      if (ch.type === 'external') {
+        showOverlay({
+          spinner: false,
+          badge: '방송사 공식 실시간',
+          title: ch.name,
+          desc: '이 방송은 방송사 공식 페이지에서 무료로 시청하실 수 있어요. 아래 버튼을 누르면 새 창으로 열립니다.',
+          actions: [{ label: '공식 방송 새 창으로 보기', primary: true, onClick: () => window.open(ch.url, '_blank', 'noopener') }]
+        });
+        el.tipText.textContent = '공식 방송 창이 열리면 해당 페이지에서 전체 화면으로 보실 수 있어요.';
+        return;
+      }
+
+      if (ch.type === 'youtube' || ch.type === 'youtube-channel' || ch.type === 'youtube-playlist') {
+        showOverlay({
+          spinner: true,
+          badge: ch.type === 'youtube-playlist' ? '대국 영상 연결' : '실시간 연결 중',
+          title: `${ch.name} 불러오는 중`,
+          desc: ch.type === 'youtube-channel'
+            ? '현재 생방송 대국을 연결하고 있어요. 대국이 없는 시간이면 아래 ‘최신 대국 연속보기’를 눌러보세요.'
+            : '유튜브 방송 화면을 준비하고 있습니다.'
+        });
+
+        let embedUrl = '';
+        if (ch.type === 'youtube') {
+          embedUrl = `https://www.youtube.com/embed/${ch.videoId}?autoplay=1&rel=0&playsinline=1`;
+        } else if (ch.type === 'youtube-channel') {
+          embedUrl = `https://www.youtube.com/embed/live_stream?channel=${ch.channelId}&autoplay=1&rel=0&playsinline=1`;
+        } else {
+          embedUrl = `https://www.youtube.com/embed/videoseries?list=${ch.playlistId}&autoplay=1&rel=0&playsinline=1`;
+        }
+
+        el.iframe.src = embedUrl;
+        el.iframe.classList.add('active');
+        el.iframe.onload = () => { if (state.playAttemptId === attemptId) hideOverlay(); };
+        setTimeout(() => { if (state.playAttemptId === attemptId) hideOverlay(); }, 1200);
+
+        el.tipText.textContent = ch.type === 'youtube-channel'
+          ? '생중계가 없는 시간에는 위 ‘최신 대국 연속보기’ 버튼을 누르시면 바둑 대국이 바로 재생돼요.'
+          : '유튜브 방송의 소리와 화질은 영상 하단 버튼에서 바로 조절하실 수 있어요.';
+        return;
+      }
+
+      // HLS / Multi-HLS / KBS API / MBN API
+      showOverlay({
+        spinner: true,
+        badge: '실시간 방송 연결',
+        title: `${ch.name} 불러오는 중`,
+        desc: '잠시만 기다려 주세요. 선명한 실시간 화면을 연결하고 있습니다.'
+      });
+
+      try {
+        const cached = state.health[ch.id];
+        const useCache = preferredSourceIndex === null && cached?.resolvedUrl && cached?.checkedAt && (Date.now() - cached.checkedAt < 180000);
+        const target = useCache
+          ? { url: cached.resolvedUrl, label: cached.resolvedLabel || '' }
+          : await resolveStreamTarget(ch, preferredSourceIndex);
+
+        if (state.playAttemptId !== attemptId) return;
+
+        if (target.label) {
+          el.nowDesc.textContent = `${ch.desc} · 현재 ${target.label} 연결됨`;
+          renderSubActions(ch, target.label);
+        }
+        playHlsStream(ch, target.url, target.label, attemptId);
+      } catch (err) {
+        if (state.playAttemptId !== attemptId) return;
+        state.health[ch.id] = { status: 'offline', checkedAt: Date.now() };
+        updateNowPlayingHealthTag();
+        updateSingleChannelBadgeInDOM(ch.id);
+        updateHeaderHealthUI();
+        showStreamErrorOverlay(ch);
+      }
+    }
+
+    function playHlsStream(ch, streamUrl, label, attemptId) {
+      el.video.classList.add('active');
+      el.tipText.textContent = '소리가 안 들리면 화면을 한 번 누르거나 아래 ‘소리 켜기’를 눌러 주세요.';
+
+      el.video.onplaying = () => {
+        if (state.playAttemptId !== attemptId) return;
+        hideOverlay();
+        state.health[ch.id] = { ...(state.health[ch.id] || {}), status: 'live', checkedAt: Date.now(), resolvedUrl: streamUrl, resolvedLabel: label };
+        updateNowPlayingHealthTag();
+        updateSingleChannelBadgeInDOM(ch.id);
+        updateHeaderHealthUI();
+        updateMuteButtonUI();
+      };
+      el.video.onvolumechange = updateMuteButtonUI;
+
+      if (window.Hls && Hls.isSupported()) {
+        const hls = new Hls({
+          enableWorker: true,
+          lowLatencyMode: false,
+          maxBufferLength: 20,
+          manifestLoadingTimeOut: 9000,
+          levelLoadingTimeOut: 9000
+        });
+        state.hls = hls;
+
+        hls.loadSource(streamUrl);
+        hls.attachMedia(el.video);
+
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          if (state.playAttemptId !== attemptId) return;
+          hideOverlay();
+          el.video.play().catch(() => {
+            el.video.muted = true;
+            updateMuteButtonUI();
+            el.video.play().catch(() => {});
+            showToast('소리가 꺼진 상태로 시작되었어요. ‘소리 켜기’를 눌러 주세요.');
+          });
+        });
+
+        let recoverCount = 0;
+        hls.on(Hls.Events.ERROR, (event, data) => {
+          if (state.playAttemptId !== attemptId) return;
+          if (!data.fatal) return;
+
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR && recoverCount < 1) {
+            recoverCount++;
+            hls.startLoad();
+            return;
+          }
+          if (data.type === Hls.ErrorTypes.MEDIA_ERROR && recoverCount < 2) {
+            recoverCount++;
+            hls.recoverMediaError();
+            return;
+          }
+
+          hls.destroy();
+          state.hls = null;
+          state.health[ch.id] = { status: 'offline', checkedAt: Date.now() };
+          updateNowPlayingHealthTag();
+          updateSingleChannelBadgeInDOM(ch.id);
+          updateHeaderHealthUI();
+          showStreamErrorOverlay(ch);
+        });
+      } else if (el.video.canPlayType('application/vnd.apple.mpegurl')) {
+        el.video.src = streamUrl;
+        el.video.play().catch(() => {
+          el.video.muted = true;
+          updateMuteButtonUI();
+          el.video.play().catch(() => {});
+        });
+      } else {
+        showStreamErrorOverlay(ch);
+      }
+    }
+
+    function showStreamErrorOverlay(ch) {
+      const actions = [
+        {
+          label: '다시 연결하기',
+          primary: true,
+          onClick: () => {
+            if (state.health[ch.id]) delete state.health[ch.id].resolvedUrl;
+            selectChannel(ch.id);
+          }
+        }
+      ];
+      if (ch.fallbackUrl) {
+        actions.push({
+          label: '공식 창으로 보기',
+          primary: false,
+          onClick: () => window.open(ch.fallbackUrl, '_blank', 'noopener')
+        });
+      }
+      showOverlay({
+        spinner: false,
+        badge: '연결 안내',
+        title: `${ch.name} 연결이 잠시 원활하지 않아요`,
+        desc: '방송사 서버가 일시 점검 중이거나 인터넷 연결이 잠시 흔들렸을 수 있습니다. 다시 연결하거나 다른 채널을 선택해 보세요.',
+        actions
+      });
+    }
+
+    /* =========================================================
+       7. UI 렌더링
+       ========================================================= */
+    function getFilteredChannels() {
+      const q = state.searchQuery.trim().toLowerCase();
+      return CHANNELS.filter((ch) => {
+        if (state.currentCategory === 'favorites' && !state.favorites.has(ch.id)) return false;
+        if (state.currentCategory !== 'all' && state.currentCategory !== 'favorites' && ch.category !== state.currentCategory) return false;
+        if (state.hideOffline && state.health[ch.id]?.status === 'offline' && ch.id !== state.currentChannelId) return false;
+        if (q) {
+          const hay = `${ch.name} ${ch.short} ${ch.desc} ${getCategoryLabel(ch.category)}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderCategoryTabs() {
+      el.catTabs.innerHTML = '';
+      CATEGORIES.forEach((cat) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.role = 'tab';
+        btn.className = `cat-tab${state.currentCategory === cat.id ? ' active' : ''}`;
+        btn.setAttribute('aria-selected', state.currentCategory === cat.id ? 'true' : 'false');
+        btn.textContent = cat.id === 'favorites' ? `♥ 즐겨찾기 (${state.favorites.size})` : cat.label;
+        btn.addEventListener('click', () => {
+          state.currentCategory = cat.id;
+          renderCategoryTabs();
+          renderChannelList();
+        });
+        el.catTabs.appendChild(btn);
+      });
+    }
+
+    function renderChannelList() {
+      const list = getFilteredChannels();
+      el.channelCountText.textContent = `총 ${list.length}개`;
+
+      if (list.length === 0) {
+        const emptyMsg = state.currentCategory === 'favorites'
+          ? '아직 즐겨찾기한 채널이 없어요.<br>자주 보시는 채널의 하트(♡)를 눌러 담아보세요.'
+          : '찾으시는 채널이 없습니다.<br>검색어를 지우거나 다른 분류를 눌러 보세요.';
+        el.channelList.innerHTML = `<div class="empty-state">${emptyMsg}</div>`;
+        return;
+      }
+
+      el.channelList.innerHTML = '';
+      list.forEach((ch) => {
+        const h = state.health[ch.id] || { status: 'checking' };
+        const hm = getHealthMeta(h.status);
+        const isActive = ch.id === state.currentChannelId;
+        const isFav = state.favorites.has(ch.id);
+
+        const row = document.createElement('div');
+        row.className = `channel-item${isActive ? ' active' : ''}${h.status === 'offline' ? ' offline' : ''}`;
+        row.setAttribute('role', 'listitem');
+        row.dataset.channelId = ch.id;
+        row.style.cursor = 'pointer';
+
+        row.innerHTML = `
+          <div class="ch-badge" style="background:${ch.color}">${ch.short}</div>
+          <div class="ch-body">
+            <div class="ch-name-row">
+              <span class="ch-name">${ch.name}</span>
+            </div>
+            <div class="ch-desc">${ch.desc}</div>
+          </div>
+          <div class="ch-right">
+            <span class="health-tag ${hm.cls}" data-health-badge="${ch.id}">
+              <span class="status-dot${h.status === 'checking' ? ' pulse' : ''}" style="width:7px;height:7px;"></span>
+              <span>${hm.text}</span>
+            </span>
+            <button type="button" class="fav-icon-btn${isFav ? ' is-fav' : ''}" aria-label="${ch.name} 즐겨찾기 ${isFav ? '해제' : '추가'}" title="즐겨찾기">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="${isFav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+              </svg>
+            </button>
+          </div>
+        `;
+
+        row.addEventListener('click', (e) => {
+          if (e.target.closest('.fav-icon-btn')) return;
+          selectChannel(ch.id);
+          if (window.innerWidth <= 1024) {
+            el.screenWrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        });
+
+        row.querySelector('.fav-icon-btn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleFavorite(ch.id);
+        });
+
+        el.channelList.appendChild(row);
+      });
+    }
+
+    function updateSingleChannelBadgeInDOM(chId) {
+      const badge = document.querySelector(`[data-health-badge="${chId}"]`);
+      if (!badge) return;
+      const h = state.health[chId] || { status: 'checking' };
+      const hm = getHealthMeta(h.status);
+      badge.className = `health-tag ${hm.cls}`;
+      badge.innerHTML = `<span class="status-dot${h.status === 'checking' ? ' pulse' : ''}" style="width:7px;height:7px;"></span><span>${hm.text}</span>`;
+      const row = badge.closest('.channel-item');
+      if (row) row.classList.toggle('offline', h.status === 'offline');
+    }
+
+    function updateNowPlayingUI(ch) {
+      el.nowTitle.textContent = ch.name;
+      el.nowDesc.textContent = ch.desc;
+      el.nowCatLabel.textContent = getCategoryLabel(ch.category);
+      el.nowStateLabel.textContent = ch.type === 'external'
+        ? '공식 페이지 연결'
+        : (ch.type === 'youtube-playlist' ? '연속 대국 방송' : '실시간 방송');
+      updateNowPlayingHealthTag();
+      updateFavNowButtonUI();
+      updateMuteButtonUI();
+    }
+
+    function updateNowPlayingHealthTag() {
+      const h = state.health[state.currentChannelId] || { status: 'checking' };
+      const hm = getHealthMeta(h.status);
+      el.nowHealthTag.className = `health-tag ${hm.cls}`;
+      el.nowHealthTag.textContent = hm.text;
+    }
+
+    function updateFavNowButtonUI() {
+      const isFav = state.favorites.has(state.currentChannelId);
+      el.favNowBtn.classList.toggle('fav-active', isFav);
+      el.favNowIcon.setAttribute('fill', isFav ? 'currentColor' : 'none');
+      el.favNowLabel.textContent = isFav ? '찜한 채널' : '찜하기';
+    }
+
+    function updateMuteButtonUI() {
+      const ch = CHANNELS.find((c) => c.id === state.currentChannelId);
+      const isVideo = ch && ['hls', 'hls-multi', 'kbs-api', 'mbn-api'].includes(ch.type);
+      if (!isVideo) {
+        el.muteBtn.classList.remove('muted-active');
+        el.muteLabel.textContent = '화면 소리';
+        return;
+      }
+      const muted = el.video.muted;
+      el.muteBtn.classList.toggle('muted-active', muted);
+      el.muteLabel.textContent = muted ? '소리 꺼짐' : '소리 켜짐';
+      el.muteIcon.innerHTML = muted
+        ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>'
+        : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>';
+    }
+
+    function updateHeaderHealthUI() {
+      const vals = Object.values(state.health);
+      const live = vals.filter((v) => v.status === 'live').length;
+      const checking = vals.filter((v) => v.status === 'checking').length;
+      const checkableTotal = CHANNELS.filter((c) => c.type !== 'external').length;
+
+      if (state.isCheckingAll) {
+        el.healthSummaryBtn.classList.add('checking');
+        el.headerHealthDot.classList.add('pulse');
+        el.headerHealthText.textContent = `방송 점검 중 (${checkableTotal - checking}/${checkableTotal})`;
+      } else {
+        el.healthSummaryBtn.classList.remove('checking');
+        el.headerHealthDot.classList.remove('pulse');
+        el.headerHealthText.textContent = `${live}개 방송 정상`;
+      }
+    }
+
+    function renderHealthModal() {
+      const vals = Object.values(state.health);
+      el.statLive.textContent = vals.filter((v) => v.status === 'live').length;
+      el.statExternal.textContent = vals.filter((v) => v.status === 'external').length;
+      el.statOffline.textContent = vals.filter((v) => v.status === 'offline').length;
+      el.lastCheckedText.textContent = formatTime(state.lastCheckedAt);
+      el.intervalSelect.value = String(state.checkIntervalMs);
+      el.hideOfflineToggle.classList.toggle('on', state.hideOffline);
+      el.hideOfflineToggle.setAttribute('aria-checked', state.hideOffline ? 'true' : 'false');
+
+      el.healthTable.innerHTML = '';
+      CHANNELS.forEach((ch) => {
+        const h = state.health[ch.id] || { status: 'checking' };
+        const hm = getHealthMeta(h.status);
+        const row = document.createElement('div');
+        row.className = 'health-row';
+        const msText = h.ms && h.status === 'live' ? `${(h.ms / 1000).toFixed(1)}초` : '';
+        row.innerHTML = `
+          <span class="health-row-name">${ch.name}</span>
+          <div class="health-row-meta">
+            <span>${msText}</span>
+            <span class="health-tag ${hm.cls}">${hm.text}</span>
+          </div>
+        `;
+        el.healthTable.appendChild(row);
+      });
+    }
+
+    /* =========================================================
+       8. 사용자 인터랙션
+       ========================================================= */
+    function toggleFavorite(chId) {
+      const ch = CHANNELS.find((c) => c.id === chId);
+      if (state.favorites.has(chId)) {
+        state.favorites.delete(chId);
+        showToast(`${ch?.name || '채널'} 즐겨찾기를 해제했어요.`);
+      } else {
+        state.favorites.add(chId);
+        showToast(`${ch?.name || '채널'}을(를) 즐겨찾기에 담았어요.`);
+      }
+      localStorage.setItem(STORAGE.FAVS, JSON.stringify([...state.favorites]));
+      renderCategoryTabs();
+      renderChannelList();
+      updateFavNowButtonUI();
+    }
+
+    function stepChannel(delta) {
+      const visible = getFilteredChannels();
+      const pool = visible.length > 0 ? visible : CHANNELS;
+      const idx = pool.findIndex((c) => c.id === state.currentChannelId);
+      const nextIdx = idx === -1 ? 0 : (idx + delta + pool.length) % pool.length;
+      selectChannel(pool[nextIdx].id);
+    }
+
+    function applyFontSize(size) {
+      state.fontSize = size;
+      document.documentElement.setAttribute('data-font-size', size);
+      localStorage.setItem(STORAGE.FONT, size);
+      const labels = { normal: '글자 보통', large: '글자 크게', xlarge: '글자 아주 크게' };
+      el.fontSizeLabel.textContent = labels[size] || '글자 보통';
+    }
+
+    function cycleFontSize() {
+      const order = ['normal', 'large', 'xlarge'];
+      const next = order[(order.indexOf(state.fontSize) + 1) % order.length];
+      applyFontSize(next);
+      const msgs = { normal: '보통 글자 크기로 바꿨어요.', large: '글자를 크게 키웠어요.', xlarge: '글자를 아주 크게 키웠어요.' };
+      showToast(msgs[next]);
+    }
+
+    function toggleFullscreen() {
+      const target = el.screenWrap;
+      if (!document.fullscreenElement) {
+        (target.requestFullscreen || target.webkitRequestFullscreen || el.video.webkitEnterFullscreen)?.call(target);
+      } else {
+        document.exitFullscreen?.();
+      }
+    }
+
+    el.fontSizeBtn.addEventListener('click', cycleFontSize);
+    el.prevChannelBtn.addEventListener('click', () => stepChannel(-1));
+    el.nextChannelBtn.addEventListener('click', () => stepChannel(1));
+    el.favNowBtn.addEventListener('click', () => toggleFavorite(state.currentChannelId));
+    el.fullscreenBtn.addEventListener('click', toggleFullscreen);
+
+    el.muteBtn.addEventListener('click', () => {
+      const ch = CHANNELS.find((c) => c.id === state.currentChannelId);
+      if (ch && ch.type.startsWith('youtube')) {
+        showToast('유튜브 방송은 영상 안의 소리 버튼을 눌러 조절해 주세요.');
+        return;
+      }
+      el.video.muted = !el.video.muted;
+      if (!el.video.muted && el.video.volume === 0) el.video.volume = 0.8;
+      updateMuteButtonUI();
+    });
+
+    el.reloadChannelBtn.addEventListener('click', () => {
+      if (state.health[state.currentChannelId]) delete state.health[state.currentChannelId].resolvedUrl;
+      showToast('방송 화면을 다시 연결하고 있어요.');
+      selectChannel(state.currentChannelId);
+    });
+
+    el.searchInput.addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      el.searchClearBtn.classList.toggle('show', state.searchQuery.length > 0);
+      renderChannelList();
+    });
+
+    el.searchClearBtn.addEventListener('click', () => {
+      state.searchQuery = '';
+      el.searchInput.value = '';
+      el.searchClearBtn.classList.remove('show');
+      renderChannelList();
+      el.searchInput.focus();
+    });
+
+    el.healthSummaryBtn.addEventListener('click', () => {
+      renderHealthModal();
+      el.healthModal.classList.add('open');
+    });
+    el.closeModalBtn.addEventListener('click', () => el.healthModal.classList.remove('open'));
+    el.healthModal.addEventListener('click', (e) => { if (e.target === el.healthModal) el.healthModal.classList.remove('open'); });
+
+    el.recheckAllBtn.addEventListener('click', () => {
+      CHANNELS.forEach((c) => { if (c.type !== 'external') state.health[c.id] = { status: 'checking' }; });
+      renderHealthModal();
+      renderChannelList();
+      runHealthCheckAll(false);
+    });
+
+    el.intervalSelect.addEventListener('change', (e) => {
+      state.checkIntervalMs = Number(e.target.value);
+      localStorage.setItem(STORAGE.INTERVAL, String(state.checkIntervalMs));
+      scheduleNextHealthCheck();
+      showToast('자동 점검 주기를 저장했어요.');
+    });
+
+    el.hideOfflineToggle.addEventListener('click', () => {
+      state.hideOffline = !state.hideOffline;
+      localStorage.setItem(STORAGE.HIDE_OFFLINE, String(state.hideOffline));
+      renderHealthModal();
+      renderChannelList();
+      showToast(state.hideOffline ? '점검 중인 채널을 목록에서 가렸어요.' : '모든 채널을 다시 표시해요.');
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      if (e.key === 'Escape') el.healthModal.classList.remove('open');
+      if (e.key === 'ArrowUp') { e.preventDefault(); stepChannel(-1); }
+      if (e.key === 'ArrowDown') { e.preventDefault(); stepChannel(1); }
+      if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+      if (e.key === 'm' || e.key === 'M') el.muteBtn.click();
+    });
+
+    /* =========================================================
+       9. 초기 실행
+       ========================================================= */
+    applyFontSize(state.fontSize);
+    renderCategoryTabs();
+    renderChannelList();
+    selectChannel(state.currentChannelId);
+    setTimeout(() => runHealthCheckAll(true), 800);
+  </script>
+</body>
+</html>

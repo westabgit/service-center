@@ -1,0 +1,11 @@
+# Portable build tools & build intermediates (do not commit)
+.tools/
+android-app/build/
+android-app/*.keystore
+dist/*.idsig
+dist/*.zip
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+desktop.ini

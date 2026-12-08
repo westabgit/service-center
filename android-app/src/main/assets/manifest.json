@@ -1,0 +1,18 @@
+{
+  "name": "서비스 센터 — 실시간 TV",
+  "short_name": "서비스 센터",
+  "description": "편안하게 보는 한국 공중파·종편·바둑·홈쇼핑 실시간 무료 TV",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FAF7F2",
+  "theme_color": "#C4534B",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
